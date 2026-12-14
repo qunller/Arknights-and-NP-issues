@@ -1,0 +1,329 @@
+\documentclass[UTF8,11pt,a4paper,fontset=fandol]{ctexart}
+\usepackage[margin=25mm,headheight=16pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,tikz,fancyhdr,xcolor,hyperref}
+\definecolor{ink}{HTML}{123452}\definecolor{sea}{HTML}{00736E}
+\hypersetup{colorlinks=true,urlcolor=sea,linkcolor=sea,pdfauthor={ChatGPT and qunller},pdftitle={广义明日方舟的少人通关复杂度}}
+\pagestyle{fancy}\fancyhf{}\lhead{\small\color{ink}计算复杂性与策略游戏}\rhead{\small\color{sea}少人通关研究\quad 2026.12}\cfoot{\thepage}
+\ctexset{section={format=\Large\bfseries\color{ink},beforeskip=10pt,afterskip=6pt},subsection={format=\large\bfseries\color{sea},beforeskip=8pt,afterskip=4pt}}
+\setlength{\parskip}{4pt}\renewcommand{\arraystretch}{1.18}
+\newcommand{\key}[1]{\textcolor{ink}{\textbf{#1}}}
+\newcommand{\file}[1]{\texttt{\detokenize{#1}}}
+\raggedbottom
+\begin{document}
+\begin{center}
+{\LARGE\bfseries\color{ink} 广义《明日方舟》的少人通关复杂度}\\[7pt]
+{\large 固定一名干员时的可解性与并发敌人数的作用}\\[5pt]
+{\large ChatGPT \quad 与 \quad qunller}\\[4pt]
+{\small 研究稿 \quad 2026 年 12 月 13 日 \quad 未经同行评审}
+\end{center}
+\noindent\key{摘要}\quad
+在显式路径、确定性、有限时限的塔防关卡中，固定可用身份与同时在场人数能否消除组合搜索的困难？本文由 3-SAT 归约，证明即使固定一名干员、一个同时部署名额、两个高台和 $3\times4$ 地图，零漏怪通关判定仍为 NP 完全。构造把赋值选择编码为转场时序，把子句是否满足记录在敌人存活状态中。若再固定并发敌人数，并采用本文的有界局部属性，则逐帧可达性可在多项式时间内求解。另给出有限费用和自然回费下的顶点覆盖归约，用于研究可变人数下的最少部署身份数。所有结论均针对定义的可扩展关卡族。
+
+\noindent\key{关键词}\quad 塔防游戏；少人攻略；NP 完全性；3-SAT；动态规划
+
+\section{问题与主要结果}
+少人攻略有两个不同问题。其一是给定一份操作表，检查费用、冷却、攻击和漏怪。其二是给定阵容与关卡，判断是否存在这样的表。即使选人完全固定，玩家仍要决定在什么时刻撤退、换位，以及哪些敌人可以放到下一次机会再处理。
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}Xll@{}}\toprule
+限制 & 问题 & 本文结论\\\midrule
+给定完整操作表 & 合法且胜利 & P\\
+仅一人，一处在场，可重复经过路径格 & 存在胜利表 & NP 完全\\
+恰有固定 $k$ 人可用，同时上限 $k$ & 存在胜利表 & NP 完全\\
+固定人数与并发敌人数，局部参数有界 & 存在胜利表 & P\\
+人数可变，单次部署或有限费用重复部署 & 最少人数 & NP 困难\\
+人数可变，固定费用上限与自然回费 & 最少人数 & NP 困难\\\bottomrule
+\end{tabularx}
+\end{center}
+\key{研究问题}\quad 设 $\mathcal D(A)$ 为录像 $A$ 使用过的不同身份集合，$S_T$ 为末状态，$\bot$ 表示失败，$U_T$ 为剩余敌人集合。空集上的最小值记作 $+\infty$。
+\begin{equation}
+ V(L,A)=1\iff S_T\ne\bot\ \land\ U_T=\varnothing,\qquad
+ M(L)=\min_{A:V(L,A)=1}|\mathcal D(A)|.
+\end{equation}
+\begin{equation}
+ C(L)\iff M(L)<\infty,\qquad K(L,k)\iff M(L)\le k .
+\end{equation}
+
+\key{适用范围}\quad 本文抽取费用、撤退、再部署、自动索敌和敌人路径等机制。实例可随输入增长。固定地图定理仍允许路径表和敌人数增长，并允许重复经过格子。没有假定任意这样的路线都能由客户端实现，也不对某个具体关卡作最少人数断言。
+
+
+\noindent{\small\color{sea}署名说明：ChatGPT 为参与推导、写作与编程的人工智能系统。本文是独立研究预印本。}
+\newpage
+
+\section{输入、规则和验证上界}
+\subsection{关卡与参数}
+以帧 $1,\ldots,T$ 为时间轴。输入 $L$ 包括显式矩形地图、高台与道路、身份表、在场上限、费用参数、敌人表及一进制时限 $T$。每个敌人给出出生帧和非空四邻接格序列，首末格是入口和出口。路径可回访，敌人可重叠，移动不相互影响。各表逐项编码，其他非负整数用带长度前缀的二进制表示。所有出生帧在时限内。
+
+令 $\mathcal H$ 为高台集，$\mathcal O$ 为身份表，$b$ 为同时部署上限。敌人 $e$ 于 $s_e$ 出生，沿长度 $\ell_e$ 的路径 $P_e$ 移动。固定规则下可写成
+\begin{equation}
+ L=(G,\mathcal H,\mathcal O,b,((s_e,P_e))_{e=1}^{q},1^T),\quad
+ P_e=(p_{e,0},\ldots,p_{e,\ell_e-1}),\quad
+ \|p_{e,i+1}-p_{e,i}\|_1=1 .
+\end{equation}
+主模型有初始费用 10、上限 99，每帧回 1。每个身份第一次部署费用 4、第二次 6、以后 8。撤退立即返实付的一半，截断到上限。帧 $t$ 撤退，最早在 $t+5$ 重新部署。敌人生命 1，不阻挡、不反击。干员每帧可击杀曼哈顿距离不超过 1 的一个目标。双方没有其他伤害、技能或随机机制。第 6 节另列变体。
+
+\subsection{动作和胜利}
+每帧依次进行下列结算。
+\begin{enumerate}
+\item 先回费，再执行至多一个动作。部署须身份可用、冷却结束、费用足、高台空闲且未超在场上限。撤退须人在场。无动作时保持状态。
+\item 新敌人出生于首格，既有存活敌人前进一步。按身份序号依次索敌，攻击就绪时击杀范围内编号最小的存活敌人，死亡立即移除。可落地出手。
+\item 到达自己路径末格仍存活即失败。第 $T$ 帧结束必须全部敌人死亡。
+\end{enumerate}
+人数指整局实际部署过的不同身份数。重复部署只计一次。记 $V(L,A)$ 为回放合法且胜利，$C(L)$ 为存在胜利回放，$K(L,k)$ 另要求人数不超过 $k$，$M(L)$ 为最少人数，无解取 $+\\infty$。动作字母表和人数集合定义为
+\begin{equation}
+ \mathcal A=\{\mathrm{idle}\}\cup
+ \{\mathrm{retreat}(u):u\in\mathcal O\}\cup
+ \{\mathrm{deploy}(u,z): (u,z)\in\mathcal O\times\mathcal H\}.
+\end{equation}
+\[
+ |\mathcal A|=1+|\mathcal O|(1+|\mathcal H|),\qquad
+ \mathcal D(A)=\{u:\exists\,t,z,\ a_t=\mathrm{deploy}(u,z)\}.
+\]
+例如两座高台、一名干员时，长度为 $T$ 的原始指令串共有 $4^T$ 条。撤退后冷却未结束就部署等非法指令会被淘汰。这个计数只说明直接枚举的规模，困难性仍需第 3、4 节的归约证明。
+
+\newpage
+\subsection{可计算的单帧转移}
+记 $p=|\mathcal O|$，$g=|G|$ 为地图格数。帧末记录余额 $d_t$、位置 $z$（离场记作 $\star$）、上场次数 $c$（封顶 3）、剩余等待 $w$ 及存活敌人集合 $U_t$。初始 $U_0=\varnothing$，所有身份均离场，次数和等待为零。非法操作或漏怪转入吸收状态 $\bot$。
+\begin{equation}
+ S_t=(d_t,((z_{u,t},c_{u,t},w_{u,t}))_{u\in\mathcal O},U_t),\qquad
+ S_t=\delta_L(t,S_{t-1},a_t),\quad \delta_L(t,\bot,a)=\bot .
+\end{equation}
+设 $c$ 是当前操作对象此前的上场次数。部署后次数加一再截断；撤退不清除次数。即使实际已部署超过三次，按 $f(c-1)$ 计算退款基数仍为 8。
+\begin{equation}
+ \begin{aligned}
+ \bar d_t&=\min(99,d_{t-1}+1),\qquad f(c)=4+2\min(c,2),\\
+ d_t&=\begin{cases}
+ \bar d_t-f(c)&\text{deploy},\\
+ \min(99,\bar d_t+f(c-1)/2)&\text{retreat},\\
+ \bar d_t&\text{idle}.
+ \end{cases}
+ \end{aligned}
+\end{equation}
+撤退帧末把等待置为 4，此后每帧末减一至零。只有帧初等待为零才可部署。按 $u=1,\ldots,p$ 依次结算攻击，离场身份的候选集合为空。敌人按输入编号排序。
+\begin{align}
+ U_t^{(0)}&=U_{t-1}\cup\{e:s_e=t\},\quad x_e(t)=p_{e,t-s_e},\\
+ B_{u,t}&=\{e\in U_t^{(u-1)}:z_{u,t}\ne\star,\ \|z_{u,t}-x_e(t)\|_1\le1\},\\
+ U_t^{(u)}&= U_t^{(u-1)}\setminus
+ \begin{cases}\{\min B_{u,t}\}& B_{u,t}\ne\varnothing,\\
+ \varnothing& B_{u,t}=\varnothing .
+ \end{cases}
+\end{align}
+若 $U_t^{(p)}$ 中存在 $t=s_e+\ell_e-1$ 的敌人，转入 $\bot$；否则 $U_t=U_t^{(p)}$。两名干员同时覆盖一个敌人时，先攻击者删除该敌人，后攻击者只能从剩余目标中选择。
+
+\subsection{位复杂度}
+\key{引理 1}\quad $V\in\mathrm P$，$C,K\in\mathrm{NP}$。
+令关卡编码长 $N$。操作表恰有 $T$ 个槽，可用空操作补齐。每槽仅需标签、身份及格子索引，总长 $O(T\log(N+2))$ 位。标签占两位，未使用的索引字段填零。
+\begin{equation}
+ |A|_{\rm bits}=T\left(2+\lceil\log_2(p+1)\rceil+
+ \lceil\log_2(g+1)\rceil\right)=O(T\log(N+2)).
+\end{equation}
+先拒绝格式错误和越界动作。单帧最多扫描 $O(N^2)$ 个干员与敌人配对，记录费用、生命、路径下标及计时器只需要多项式位。即使用顺序扫描定位记录也只花多项式位时间。$T\le N$，逐帧模拟并统计身份数即得结论。若时限改成二进制，此证明不再充分。
+
+
+\newpage
+
+\section{只有一名干员的归约}
+\key{定理 1}\quad 第 2 节模型中，即使只有一名可用干员、在场上限为 1、地图为 $3\times4$ 且仅有两个高台，$C$ 和 $K(L,1)$ 仍为 NP 完全。
+
+由 3-SAT [1] 归约。删除重文字和永真子句，得到每子句至多三个文字的公式 $F$。变量按出现顺序重编号为 $x_0,\ldots,x_{n-1}$，子句编号为 $0,\ldots,m-1$。空公式可映到固定可通关实例。以下设 $n,m\ge1$。空子句可直接映到固定无解实例。
+
+\begin{center}
+\begin{tikzpicture}[x=.88cm,y=-.88cm]
+\draw[gray!50] (0,0) grid (3,4);
+\foreach \x/\y/\s in {0/1/L,2/1/R,1/1/G,1/2/H,0/2/A,2/2/B,1/3/Z,1/0/E}{
+\fill[sea!10] (\x+.05,\y+.05) rectangle ++(.9,.9);
+\node[ink] at (\x+.5,\y+.5) {$\s$};}
+\draw[very thick,sea] (0.05,1.05) rectangle (.95,1.95) (2.05,1.05) rectangle (2.95,1.95);
+\node[anchor=west,text width=10cm,align=left] at (3.6,2) {
+高台 $L,R$ 分别表示真和假，只有这两格可部署。\\
+$G$ 两台都能打，$A$ 仅左台能打，$B$ 仅右台能打。\\
+$H,Z,E$ 在两台射程外。守卫敌人走 $H,G,E$。\\
+子句敌人通常走 $H,Z,H$，有文字时改走 \\
+$H,A,H$ 或 $H,B,H$。};
+\end{tikzpicture}
+
+{\small 图 1\quad 同一个固定地图通过逐格路径表承载公式。}
+\end{center}
+
+\key{时间安排}\quad 定义 $s_i=3+i(2m+12)$，截止帧 $T=s_{n-1}+2m+1$。第 $i$ 段如下，各段相邻的末、首守卫时刻相差 12 帧。
+\[
+\begin{array}{c|ccccc}
+\text{相对帧}&0&1&2&\cdots&2m\\\hline
+\text{职责}&G&\text{检查子句 }0&G&\cdots&G
+\end{array}
+\]
+在每个 $s_i+2j$（$0\le j\le m$），安排一名守卫敌人恰在 $G$。它在前一帧于 $H$ 出生，后一帧抵达 $E$，只有在 $G$ 能被击杀。因而每个偶数偏移都强制有干员在场。
+
+定义文字符号和第 $j$ 个子句在第 $i$ 段的检查时刻。
+\begin{equation}
+ F=\bigwedge_{j=0}^{m-1}C_j,\quad
+ \sigma_{ij}=\begin{cases}
+ +1&x_i\in C_j,\\
+ -1&\neg x_i\in C_j,\\
+ 0&\text{otherwise}.
+ \end{cases}
+ \qquad t_{ij}=s_i+2j+1 .
+\end{equation}
+每个子句对应一名独立敌人，第 1 帧在 $H$ 出生。奇数帧在 $H$，偶数帧通常在 $Z$。在 $s_i+2j+1$，只对第 $j$ 名子句敌人改写该帧位置。若第 $j$ 子句含 $x_i$，改为 $A$；若含 $\neg x_i$，改为 $B$；否则不变。以绝对帧号索引第 $j$ 条子句路径，则
+\begin{equation}
+ p_j(t)=\begin{cases}
+ H&t\equiv1\pmod 2,\\
+ A&t=t_{ij}\ \land\ \sigma_{ij}=+1,\\
+ B&t=t_{ij}\ \land\ \sigma_{ij}=-1,\\
+ Z&\text{otherwise}.
+ \end{cases}
+\end{equation}
+所有子句路径在第 $T$ 帧终止于其末格 $Z$。此处出口按各自路径末下标判定，提前经过同一坐标不会漏怪。相邻格始终四邻接。每一帧全图最多有一个可攻击目标，不依赖索敌打破平局的规则。
+
+
+\newpage
+
+\section{证明与固定编队推广}
+\key{锁定引理}\quad 每个成功回放在整个变量段内保持同一个高台。
+相邻两次强制在场时刻相差两帧。若在中间撤退，下一个守卫出现时还在冷却；若在守卫时刻撤退则直接漏怪。每帧仅有一个动作，无法直接换位。对连续守卫时刻归纳即可。将 $z_t$ 记为动作后的位置，则在合法时序上有
+\begin{equation}
+ z_t,z_{t+2}\in\{L,R\}\ \Longrightarrow\ z_t=z_{t+1}=z_{t+2}.
+\end{equation}
+\key{存活不变量}\quad 令 $a_i=1$ 表示第 $i$ 段守左台，$a_i=0$ 表示守右台。$h_{ij}$ 表示出现一次匹配机会，$y_{ij}$ 表示第 $i$ 段开始前子句敌人 $j$ 是否仍存活。$y_{nj}$ 取最后一次检查后的值。只有匹配且仍存活时才能击杀，所以
+\begin{align}
+ h_{ij}&=\mathbf 1\{\sigma_{ij}(2a_i-1)=1\},&
+ y_{0j}&=1,\quad y_{i+1,j}=y_{ij}(1-h_{ij}),\\
+ y_{rj}&=\prod_{i=0}^{r-1}(1-h_{ij}),&
+ \sum_{j=0}^{m-1} y_{nj}=0&\iff F(a)=1 .
+\end{align}
+乘积由递推归纳得到。没有任何真文字的子句恰好对应末值 1。
+
+\key{完备性}\quad 给定满足赋值，第 1 帧上对应首变量的高台。在相邻段需要换边时，设下一段起点为 $s$，在 $s-11$ 撤退，$s-6$ 重新部署。前一段最后守卫在 $s-12$，故无漏怪。初次部署花 4，后续至多 8，两次部署间隔至少 10 帧，自然回费足够。守卫全部被击杀。每个子句至少有一个真文字，故对应敌人最迟在该真文字的时刻被击杀。
+
+\key{可靠性}\quad 从任一胜利回放读出每段首守卫时的高台。锁定引理保证该值对整段有效。每只子句敌人必须死亡，且其全部可能受击位置恰对应本子句的文字。实际击杀所在段给出了一个真文字，所有子句同时成立。期间空等、在段间多次撤退均不会改变该论证。
+
+\key{编码长度}\quad 地图和身份表为常数，$T=O(n(m+1))$。守卫路径各有三格，子句路径各有 $T$ 格，故
+\begin{equation}
+ T=n(2m+12)-8,\quad q=m+n(m+1),\quad
+ \sum_e\ell_e=mT+3n(m+1).
+\end{equation}出生时刻二进制、时限一进制，整个构造及写出时间均为多项式。结合引理 1 得证。\hfill$\square$
+
+\subsection{固定编队的推广}
+\key{推论 1}\quad 对任意固定常数 $k\ge1$，恰有 $k$ 名同属性干员且允许同时部署 $k$ 人时，$C$ 仍为 NP 完全。
+
+在主图之外增加 $k-1$ 个相隔足够远的独立高台，各自只能守一处专有攻击点。每台旁复制一条三格直路，中格距该台为 1，两端距为 2。将主图全部出生与截止时刻平移 $4k$ 帧。每个专有点从首个主守卫到最后一个主守卫，逐帧各有一只敌人仅在该帧能被该台击杀。每条路的敌人提前一帧出生，晚一帧结束。
+
+这 $k-1$ 台必须持续有人，撤退当帧无法补位，故占用它们的身份也固定。核心区只剩一个身份，原证明仍成立。正向每四帧预部署一人，再按赋值换位。该推论覆盖 $k=6$，没有把某个现成六人关卡判为无解。
+
+
+\newpage
+
+\section{什么时候固定人数足够？}
+\key{定理 2}\quad 在第 2 节规则下，若可用干员数至多固定常数 $k$，且每帧可能同时存活的敌人至多固定常数 $h$，则可通关判定属于 P。一个可由输入直接检验的充分条件是，任何帧至多落在 $h$ 个敌人的出生至预定抵达窗口内。
+
+\key{算法}\quad 从初态出发逐层维护可达状态集合。每个身份记录离场或高台编号、剩余冷却以及上场次数截断至 3。其退款由费用档确定。敌人若已出生且仍然存活，路径位置由当前帧与出生帧决定，只需保存存活编号集合。已经死亡的敌人不会再出现。未出生者由时间表确定。对每个状态枚举空等、部署、撤退，按规则模拟一帧并去重。漏怪或非法后继直接丢弃。
+
+令 $\mathcal R_t$ 为帧末可达状态集合。每个位置配有四种次数档和至多六种等待值。费用有 100 种取值，故有保守界
+\begin{align}
+ \mathcal R_0&=\{S_0\},&
+ \mathcal R_t&=\{\delta_L(t,S,a):S\in\mathcal R_{t-1},\,a\in\mathcal A\}
+                    \setminus\{\bot\},\\
+ |\mathcal A|&\le 1+k(g+1),&
+ |\mathcal R_t|&\le 100[24(g+1)]^k
+             \sum_{i=0}^{\min(h,q)}\binom qi .
+\end{align}
+若以 $B$ 表示式中状态上界，字典树以状态位串为键即可在多项式位时间内查重。两层滚动只需 $B\cdot\operatorname{poly}(N)$ 位空间，总时间至多
+\[
+ T\cdot B\cdot[1+k(g+1)]\cdot\operatorname{poly}(N).
+\]
+对输入位长 $N$，部署记录数为 $O((N+1)^k)$，费用仅 100 种，存活集合数至多 $\sum_{i=0}^h\binom{N}{i}$。每层状态和每状态的候选动作数均为多项式。逐帧归纳可知保留的恰为所有合法未漏怪前缀可到达的状态。$T\le N$，检查末层可得结论。若只限制实际部署人数，可先枚举至多 $k$ 个身份组成的子集，仍为多项式。\hfill$\square$
+
+\key{为何不矛盾}\quad 在定理 1 中，第 1 帧就有 $m$ 个子句敌人。虽然每帧至多一个目标能被打到，累积的存活集合却可记录不同的历史。上述算法的上界依赖 $h$。本结论没有推出固定参数可解性，也不声称每个实例都需要指数时间。
+
+\subsection{转场临界点的例子}
+另取两条隔离道路，两处高台分别只有一次锁定机会。设前摇 1，撤退取消攻击。上路在第 8 帧锁定、9 帧命中。最早第 10 帧撤退，第 15 帧再上场。下路出生帧为 $s$，唯一受击机会是 $s+3$。因此一人转场要求 $s+3\ge15$。费用足够且其余时序固定时，第 11 帧出生需要两人，第 12 帧出生一人就够。具体地，在考察的 $5\le s\le19$ 区间内，
+\[
+ M(s)=1+\mathbf 1\{s<12\}.
+\]
+这个例子解释了少人攻略中的时间约束；NP 困难性来自可以同时保存许多子句状态的可扩展构造。
+
+
+\newpage
+
+\section{可变人数下的两个覆盖归约}
+为研究 $M$ 而不只区分有解和无解，另从顶点覆盖 [2] 归约。图 $H$ 有 $n$ 个顶点、$m$ 条边，最小覆盖数为 $\tau$。每顶点 $i$ 对应高台 $(4i+2,0)$。半径为 $r$，敌人沿第 $r+1$ 行从横坐标 0 走到 $4n$。每条边生成一只敌人，在其两个端点高台前一列上移一格，沿第 $r$ 行右移两格后下移。每条路径有 $D=4n+5$ 格。只有端点正下方能被攻击。各敌人依次独占 $D$ 帧。
+
+\subsection{有限费用且允许再次部署}
+半径 1，初始费用和上限为 $4n$，不回费，撤退后下一帧可再次部署。先留 $n$ 帧，再按固定顺序重复全图 $2n+1$ 轮。每次部署即使退费也净消耗至少 2 点，故全局至多部署 $2n$ 次。若 $D'$ 次部署的实付费用分别是 $c_i\ge4$，则
+\begin{equation}
+ 0\le d_T\le4n-\sum_{i=1}^{D'}c_i/2\le4n-2D'
+ \quad\Longrightarrow\quad D'\le 2n .
+\end{equation}
+若 $m>0$，至少一轮没有新部署。该轮开始时的在场高台必须覆盖每条边。反之，预先部署任一覆盖即可。给 $n$ 个身份时 $M=\tau$。空图显然零人通关。
+
+\subsection{固定费用上限且自然回费}
+恢复第 2 节费用和等待规则，半径 2，起手间隔 3，前摇 1，锁定后离开射程仍命中，撤退取消攻击。令 $W=mD$、$Q=W+1$。纵向按行距 6 复制 $Q$ 条防线，所有防线同时运行同一组敌人。准备期 $4nQ$ 帧，战斗期 $W$ 帧。每线同一时刻最多一敌。最后锁定机会距出口至少 3 帧，同一高台的相邻锁定机会至少相隔 $D-2$ 帧。预先每四帧上一个新身份，复制最小覆盖即以 $Q\tau$ 人通关。
+
+任取使用 $u$ 人的胜利回放。准备期末至多占据 $u$ 个位置，战斗期间至多新增 $W$ 个部署位置。每线这些位置的并集必须覆盖该线全部边，跨线救援也不例外。令 $S_a$ 为第 $a$ 条防线在准备期末占据及战斗期内曾部署的高台并集。每条线都包含全部边的敌人，故 $|S_a|\ge\tau$。当身份数为 $nQ$ 时，
+\begin{equation}
+ Q\tau\le\sum_{a=1}^Q |S_a|\le u+W,\qquad
+ Q\tau-W\le M\le Q\tau,\qquad
+ \lceil M/Q\rceil=\tau .
+\end{equation}
+由于 $W=Q-1$，即使换位节省了部分人数，向上取整仍能恢复最小覆盖数。
+原图预算记作 $b'$。若 $L_R,L_+$ 分别表示两种关卡，则
+\[
+ \tau(H)\le b'\ \iff\ K(L_R,b')\ \iff\ K(L_+,Qb').
+\]
+两构造的路径、身份表和一进制时限都是多项式规模。分别应用以上两个预算 即得 $K$ 的 NP 完全性及优化问题的 NP 困难性。此处允许同时在场人数随实例增长。第 3 节则用不同构造消除了这项要求。
+
+
+\newpage
+
+\section{实验与可复现性}
+\key{固定一人}\quad 选取两个公式族。第一个取两个变量的 4 个单文字子句和 4 个双变量子句。第二个取三个变量各出现一次的 8 种符号组合。各枚举所有非空子集，分别有 255 个公式。对每个公式独立做两种计算。
+\begin{enumerate}
+\item 穷举赋值，按第 4 节生成操作，在通用模拟器中逐帧复放，胜负与该赋值是否满足公式比较。
+\item 只读取关卡数据逐帧枚举合法动作。状态含位置、冷却、部署次数档和存活敌人位集。相同状态保留费用最高的前缀，因为回费、退款截断和合法消费对余额单调。搜索到的解经独立复放，并解码为赋值复核。
+\end{enumerate}
+记 $\mathcal F$ 为两族的并，搜索失败返回 $\mathrm{None}$，空操作解与失败不同。
+\begin{equation}
+ \widehat K(F)=\mathbf1\{\text{search}(L_F)\ne\mathrm{None}\},\qquad
+ \Delta=\sum_{F\in\mathcal F}
+ \mathbf1\{\widehat K(F)\ne\mathbf1\{F\in\mathrm{SAT}\}\}=0 .
+\end{equation}
+510 个公式中 348 个可满足、162 个不可满足。逐帧搜索与直接判定零差异，3060 个指定赋值回放全部一致。另对三种公式、每种四种赋值构造恰有六人的回放，检验五条专用路线是否按预期约束调度。两族规模有限，实验用于检查实现，不替代证明。
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}\toprule
+其他实验 & 数量 & 结果\\\midrule
+静态图与部署集合 & 33\,866 & 零差异\\
+单次部署、有限费用重复轮次 & 各 360 & 各零差异\\
+单轮换位、串行自然回费 & 各 360 & 各 43 项偏离覆盖判定\\
+同步防线逐格检查 & 2\,796 条 & 全部通过\\
+同步防线给定回放 & 11 组 & 全部通关\\\bottomrule
+\end{tabularx}
+\end{center}
+串行回费对照的每只敌人取第一个受击点，相邻机会至少相隔 $4n+5-4(n-2)=13$ 帧，足够最快再部署和最高 8 点费用。故这类非空图始终一人可解，不能直接沿用零回费归约。
+
+\subsection{形式化的范围}
+附带的 Lean 文件将变量段抽象为按帧的在场状态和冷却转移，给出守卫锁定引理、子句存活递推、赋值与成功轨迹双向对应，以及覆盖归约的算术界。有限关系表示变量、子句和满足该文字所需的真假值。地图实现、费用时间表、机器编码复杂度和 NP 完全性使用正文证明。Lean 4 WebAssembly 前端接受了原文件，并拒绝了把可靠性结尾替换为错误证明项的负对照。未进行原生 Lake 构建。
+
+
+\newpage
+
+\section{相关工作、解释与局限}
+经典的 3-SAT 与顶点覆盖给出两种不同的编码方式 [1,2]。Suttichaya [3] 研究放置防御塔使起点至终点的最短路尽可能长。本文预先指定敌人路径，玩家通过动作时间表选择哪些目标被消灭。de Haan 与 Wolf [4] 研究含对抗方的防御游戏，其策略量词与本文单人确定性回放不同。Kaye [5] 的扫雷工作说明应明确游戏所对应的具体判定任务。上述比较不构成穷尽性查新。
+
+PRTS 记录了通常的费用回复、再部署加价和撤退返费 [6]，也说明了实际游戏的寻路与结算机制 [7]。本文采用离散模型帧，不把一帧当成一秒。两种主构造均保留共享费用和撤退后冷却，但简化了射程模板、前摇、移动及技能。固定人数构造尤其依赖以下可检验条件：
+\begin{itemize}
+\item 敌人可重复经过同一格，且能在相同位置共存。输入是逐格路径表，路线长度和敌人总数不受常数限制。
+\item 干员可连续逐帧出手，攻击半径 1，前摇为零。第 6 节的非零前摇结论没有自动扩展到固定一人构造。
+\item 单帧只能执行一个动作。若允许暂停时无界操作、路径上有持续伤害或干员可召唤其他单位，必须重新证明锁定和击杀条件。
+\end{itemize}
+因此，本文回答的是广义模型下固定人数是否足以保证高效求解。它没有证明客户端的具体关卡很难，也不排除用简短算式证明具体关卡无解。对上述 NP 完全语言取补得到 coNP 完全问题，不由此推断 NP 与 coNP 不等。
+
+\subsection{参考文献}
+\small
+\noindent [1] MIT 6.046J. \href{https://ocw.mit.edu/courses/6-046j-design-and-analysis-of-algorithms-spring-2015/f2829e57caade7e7f21d765b8e7b9058_MIT6_046JS15_lec16.pdf}{Lecture 16: NP-Completeness}. Spring 2015.\\
+\relax [2] UIUC CS 473. \href{https://courses.grainger.illinois.edu/cs473/fa2021/lec/notes/02_npc_II.pdf}{NP-Completeness II}, Sec. 2.3, Vertex Cover, 2021.\\
+\relax [3] V. Suttichaya. \href{https://doi.org/10.1007/978-3-319-60675-0_2}{Desktop Tower Defense Is NP-Hard}. PRICAI 2016 Workshops, revised papers, 2017, 19--25.\\
+\relax [4] R. de Haan, P. Wolf. \href{https://doi.org/10.4230/LIPIcs.FUN.2018.17}{Restricted Power: Computational Complexity Results for Strategic Defense Games}. FUN 2018, 17:1--17:14.\\
+\relax [5] R. Kaye. \href{https://doi.org/10.1007/BF03025367}{Minesweeper is NP-complete}. Math. Intelligencer 22(2), 2000, 9--15.\\
+\relax [6] PRTS 玩家资料库，\href{https://prts.wiki/w/部署费用}{部署费用}，访问于 2026-12-13。\\
+\relax [7] PRTS 玩家资料库，\href{https://prts.wiki/w/作战机制}{作战机制}，访问于 2026-12-13。
+\end{document}

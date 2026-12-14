@@ -1,0 +1,16 @@
+.lake/
+lake-manifest.json
+*.olean
+*.ilean
+.DS_Store
+
+__pycache__/
+.tooling/
+.build/
+default.profraw
+*.zip
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.profraw

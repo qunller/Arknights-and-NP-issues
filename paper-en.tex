@@ -1,0 +1,320 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm,headheight=16pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,tikz,fancyhdr,xcolor,hyperref}
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Pagella}
+\definecolor{ink}{HTML}{123452}\definecolor{sea}{HTML}{00736E}
+\hypersetup{colorlinks=true,urlcolor=sea,linkcolor=sea,pdfauthor={ChatGPT and qunller},pdftitle={The Complexity of Clearing Generalized Arknights with Few Operators}}
+\pagestyle{fancy}\fancyhf{}\lhead{\small\color{ink}Computational complexity of games}\rhead{\small\color{sea}Generalized Arknights \quad December 2026}\cfoot{\thepage}
+\setlength{\parskip}{4pt}\setlength{\parindent}{0pt}\renewcommand{\arraystretch}{1.19}
+\setlength{\emergencystretch}{2em}
+\newcommand{\key}[1]{\textcolor{ink}{\textbf{#1}}}
+\raggedbottom
+\begin{document}
+\begin{center}
+{\LARGE\bfseries\color{ink} The Complexity of Clearing Generalized\\[4pt] Arknights with Few Operators}\\[8pt]
+{\large One operator and the role of concurrent enemies}\\[10pt]
+{\large ChatGPT \quad and \quad qunller}\\[5pt]
+{\small Independent research preprint \quad 13 December 2026 \quad Not peer reviewed}
+\end{center}
+
+\key{Abstract.} Does limiting both roster size and simultaneous deployment make a tower defense stage easy to clear? We study a deterministic model with explicit enemy paths and a unary time horizon. A reduction from 3-SAT proves NP-completeness even with one operator, one deployment slot, two towers and a fixed $3\times4$ grid. Redeployment choices encode an assignment. The enemies still alive record which clauses have yet to be satisfied. With bounded local attributes, fixing both roster size and the number of concurrent enemies yields a polynomial-time algorithm. Two further reductions from Vertex Cover address the minimum number of distinct operators under finite and regenerating deployment budgets.
+
+\textit{Keywords:} tower defense, NP-completeness, 3-SAT, reachability, dynamic programming.
+
+\section{Questions and results}
+A low-operator strategy specifies whom to deploy, when to retreat and which enemies to leave for a later attack. A fixed roster removes the first choice only in the one-operator case. Even then the timing decisions can encode a Boolean assignment.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}Xll@{}}\toprule
+Restriction & Task & Result\\\midrule
+A complete replay is supplied & Verify success & P\\
+One operator and two towers, paths revisit cells & Decide existence & NP-complete\\
+Exactly $k$ operators and $k$ slots, any fixed $k\ge1$ & Decide existence & NP-complete\\
+Bounded roster, concurrent enemies and local attributes & Decide existence & P\\
+Variable roster, finite or regenerating deployment points & Minimize roster use & NP-hard\\\bottomrule
+\end{tabularx}
+\end{center}
+
+Let $\mathcal D(A)$ be the identities deployed in replay $A$, $S_T$ the final state, $\bot$ failure and $U_T$ the surviving enemies. Set $\min\varnothing=+\infty$. We distinguish replay verification, optimization, unrestricted clearance and clearance within a roster budget:
+\begin{equation}
+ V(L,A)=1\iff S_T\ne\bot\ \land\ U_T=\varnothing,\qquad
+ M(L)=\min_{A:V(L,A)=1}|\mathcal D(A)|.
+\end{equation}
+\begin{equation}
+ C(L)\iff M(L)<\infty,\qquad K(L,k)\iff M(L)\le k .
+\end{equation}
+
+The model permits arbitrarily many enemies and explicitly listed path steps even on a fixed grid. We do not assume that a commercial client can realize these inputs.
+
+{\small\color{sea}Attribution. ChatGPT is an AI system used for derivations, drafting and programming.}
+
+\newpage
+\section{Instance and verification}
+\subsection{Input and fixed parameters}
+Time runs from 1 to $T$. A stage specifies a rectangular grid $G$, a set of deployable high tiles $\mathcal H$, a roster $\mathcal O$, a simultaneous deployment limit $b$ and an ordered list of $q$ enemies. Enemy $e$ spawns at $s_e\in[1,T]$ and follows a nonempty sequence of road cells $P_e$. Explicitly,
+\begin{equation}
+ L=(G,\mathcal H,\mathcal O,b,((s_e,P_e))_{e=1}^{q},1^T),\quad
+ P_e=(p_{e,0},\ldots,p_{e,\ell_e-1}),\quad
+ \|p_{e,i+1}-p_{e,i}\|_1=1 .
+\end{equation}
+The first and last path indices are the entrance and exit. Paths may revisit cells. Multiple enemies may occupy one cell without affecting movement. All lists are explicit. Integers use length-prefixed binary except for $T$, which is unary. A variant may specify different combat constants, as detailed in Section 6.
+
+Start with 10 deployment points (DP), capped at 99. Gain one DP per frame. An operator costs 4 on first deployment, 6 on second and 8 thereafter. Retreat refunds half the actual cost, subject to the cap. An operator withdrawn at frame $t$ may return at $t+5$. Each enemy has one hit point and neither blocks nor attacks. An operator kills at most one target per frame within Manhattan distance one. There are no skills, other damage sources or random events.
+
+\subsection{Order of events}
+\begin{enumerate}
+\item Gain DP and take at most one action. Deployment requires an available identity, an expired cooldown, enough DP, a vacant high tile and a free slot. Only an active operator can retreat. Idling is legal.
+\item Spawn new enemies at their first cells and advance each previously surviving enemy by one step. Operators act in increasing identity order and attack the lowest-index surviving enemy in range. A deployed operator can attack immediately. Death is immediate.
+\item Reject if any surviving enemy is at its last path index. All enemies must be dead after frame $T$, including those that spawn late.
+\end{enumerate}
+
+A strategy pays for each deployment, but the optimization objective counts each identity only once. Taking the same operator off the field and later redeploying it increases the DP cost without increasing $|\mathcal D(A)|$. Unused members of the roster do not count. More precisely, the action alphabet and the deployed identities are
+\begin{equation}
+ \mathcal A=\{\mathrm{idle}\}\cup
+ \{\mathrm{retreat}(u):u\in\mathcal O\}\cup
+ \{\mathrm{deploy}(u,z): (u,z)\in\mathcal O\times\mathcal H\}.
+\end{equation}
+\[
+ |\mathcal A|=1+|\mathcal O|(1+|\mathcal H|),\qquad
+ \mathcal D(A)=\{u:\exists\,t,z,\ a_t=\mathrm{deploy}(u,z)\}.
+\]
+For two towers and one operator there are $4^T$ raw command strings. Many are illegal, including any that redeploy an operator before its cooldown expires. This count describes brute force only. The reduction in Sections 3 and 4 is needed to establish hardness.
+
+\newpage
+\subsection{State and transition function}
+Write $p=|\mathcal O|$ and $g=|G|$ for roster size and grid area. Store the balance $d_t$, position $z$ (off field: $\star$), deployment count $c$ capped at three, remaining cooldown $w$ and the survivors $U_t$. Initially all operators are absent with zero counts and cooldowns, and $U_0=\varnothing$. Invalid moves and leaks enter an absorbing failure state.
+\begin{equation}
+ S_t=(d_t,((z_{u,t},c_{u,t},w_{u,t}))_{u\in\mathcal O},U_t),\qquad
+ S_t=\delta_L(t,S_{t-1},a_t),\quad \delta_L(t,\bot,a)=\bot .
+\end{equation}
+For the operator taking the action, let $c$ be its count before the move. Deployment increments the count up to the cap. Retreat keeps it. Since all deployments after the second cost 8, the capped count suffices to compute the refund.
+\begin{equation}
+ \begin{aligned}
+ \bar d_t&=\min(99,d_{t-1}+1),\qquad f(c)=4+2\min(c,2),\\
+ d_t&=\begin{cases}
+ \bar d_t-f(c)&\text{deploy},\\
+ \min(99,\bar d_t+f(c-1)/2)&\text{retreat},\\
+ \bar d_t&\text{idle}.
+ \end{cases}
+ \end{aligned}
+\end{equation}
+Set $w=4$ at the end of a retreat frame. At subsequent frame ends decrement it down to zero. Deployment requires zero at the start of its frame. The enemies are ordered by input index. For each $u=1,\ldots,p$ we have
+\begin{align}
+ U_t^{(0)}&=U_{t-1}\cup\{e:s_e=t\},\quad x_e(t)=p_{e,t-s_e},\\
+ B_{u,t}&=\{e\in U_t^{(u-1)}:z_{u,t}\ne\star,\ \|z_{u,t}-x_e(t)\|_1\le1\},\\
+ U_t^{(u)}&= U_t^{(u-1)}\setminus
+ \begin{cases}\{\min B_{u,t}\}& B_{u,t}\ne\varnothing,\\
+ \varnothing& B_{u,t}=\varnothing .
+ \end{cases}
+\end{align}
+An absent operator has no candidates. If some $e\in U_t^{(p)}$ has $t=s_e+\ell_e-1$, enter $\bot$. Otherwise set $U_t=U_t^{(p)}$. The current time and spawn frames determine all surviving enemies' positions, so their coordinates need not be stored separately.
+
+\subsection{A polynomial verifier}
+\key{Lemma 1.} $V\in\mathrm P$ and $C,K\in\mathrm{NP}$.
+
+\textit{Proof.} Let $N$ denote the bit length of $L$. Use $T$ slots with idle padding, two action bits and fixed-width indices. Index zero denotes an unused field.
+\begin{equation}
+ |A|_{\rm bits}=T\left(2+\lceil\log_2(p+1)\rceil+
+ \lceil\log_2(g+1)\rceil\right)=O(T\log(N+2)).
+\end{equation}
+Reject malformed instances, out-of-range indices and illegal actions. At most $pq$ target pairs are examined per frame. Balances, indices and timers have polynomial bit length. Even sequential record lookup takes polynomial bit time. Since $T\le N$, simulation and counting distinct identities take polynomial time in the input length. The replay is the witness. A binary deadline would invalidate this particular bound. \hfill$\square$
+
+\newpage
+\section{A reduction with a single operator}
+\key{Theorem 1.} In the model of Section 2, $C$ and $K(L,1)$ are NP-complete even with one operator, one simultaneous slot, two deployable tiles and a $3\times4$ grid.
+
+Reduce from 3-SAT [1]. Delete duplicate literals and tautological clauses. Reindex the variables as $x_0,\ldots,x_{n-1}$ and the clauses as $C_0,\ldots,C_{m-1}$. Each clause has at most three literals. Map an empty conjunction or a formula with an empty clause directly to a fixed yes- or no-instance, respectively. Assume $n,m\ge1$ below.
+
+\begin{center}
+\begin{tikzpicture}[x=.88cm,y=-.88cm]
+\draw[gray!50] (0,0) grid (3,4);
+\foreach \x/\y/\s in {0/1/L,2/1/R,1/1/G,1/2/H,0/2/A,2/2/B,1/3/Z,1/0/E}{
+\fill[sea!10] (\x+.05,\y+.05) rectangle ++(.9,.9);
+\node[ink] at (\x+.5,\y+.5) {$\s$};}
+\draw[very thick,sea] (0.05,1.05) rectangle (.95,1.95) (2.05,1.05) rectangle (2.95,1.95);
+\node[anchor=west,text width=10cm,align=left] at (3.6,2) {
+Only $L$ (true) and $R$ (false) accept deployments.\\
+Both reach $G$. Only $L$ reaches $A$, only $R$ reaches $B$.\\
+Neither reaches $H,Z,E$. A guard follows $H,G,E$.\\
+Clause enemies loop through $H,Z,H$, replacing\\
+a visit to $Z$ by $A$ or $B$ to test a literal.};
+\end{tikzpicture}
+
+{\small Figure 1. All formulas use the same map. The path lists carry the input.}
+\end{center}
+
+\key{Timing.} Set $s_i=3+i(2m+12)$ for the start of variable block $i$ and $T=s_{n-1}+2m+1$. Here $s_i$ denotes a block start, not an enemy spawn time. The last guard of one block and the first of the next are twelve frames apart.
+\[
+\begin{array}{c|ccccc}
+\text{offset}&0&1&2&\cdots&2m\\\hline
+\text{task}&G&\text{test clause }0&G&\cdots&G
+\end{array}
+\]
+For every $0\le j\le m$, a fresh guard must be at $G$ at $s_i+2j$. It spawns at $H$ one frame earlier and exits at $E$ one frame later. Its only vulnerable frame forces an operator to be present at each even offset. Define
+\begin{equation}
+ F=\bigwedge_{j=0}^{m-1}C_j,\quad
+ \sigma_{ij}=\begin{cases}
+ +1&x_i\in C_j,\\
+ -1&\neg x_i\in C_j,\\
+ 0&\text{otherwise}.
+ \end{cases}
+ \qquad t_{ij}=s_i+2j+1 .
+\end{equation}
+Clause $j$ has one enemy starting at $H$ in frame 1. Its position at absolute frame $t$ is
+\begin{equation}
+ p_j(t)=\begin{cases}
+ H&t\equiv1\pmod 2,\\
+ A&t=t_{ij}\ \land\ \sigma_{ij}=+1,\\
+ B&t=t_{ij}\ \land\ \sigma_{ij}=-1,\\
+ Z&\text{otherwise}.
+ \end{cases}
+\end{equation}
+Each exception is at an even frame and belongs to exactly one pair $(i,j)$. All consecutive positions are adjacent. The final index is at $Z$ in frame $T$. Earlier visits to the same cell do not leak. At most one enemy anywhere on the grid is attackable in any frame, so tie-breaking is immaterial.
+
+\newpage
+\section{Correctness and larger fixed rosters}
+\key{Locking lemma.} A successful replay keeps the same tower throughout each variable block. Two successive guard frames are two frames apart. Retreat on a guard frame loses that guard. Retreat in between makes redeployment too late for the next guard. A single action cannot move an active operator directly. Thus for the position after the action,
+\begin{equation}
+ z_t,z_{t+2}\in\{L,R\}\ \Longrightarrow\ z_t=z_{t+1}=z_{t+2}.
+\end{equation}
+Induction over adjacent guards fixes all literal slots in the block.
+
+\key{Survival invariant.} Write $a_i=1$ for the left tower and $a_i=0$ for the right. Let $h_{ij}$ indicate a matching opportunity and let $y_{ij}$ indicate whether enemy $j$ survives the first $i$ blocks. An enemy dies at its first matching opportunity. Induction gives
+\begin{align}
+ h_{ij}&=\mathbf 1\{\sigma_{ij}(2a_i-1)=1\},&
+ y_{0j}&=1,\quad y_{i+1,j}=y_{ij}(1-h_{ij}),\\
+ y_{rj}&=\prod_{i=0}^{r-1}(1-h_{ij}),&
+ \sum_{j=0}^{m-1} y_{nj}=0&\iff F(a)=1 .
+\end{align}
+
+\key{Completeness.} Given a satisfying assignment, deploy at frame 1 on the first selected tower. When a switch is needed before a block starting at $s$, retreat at $s-11$ and redeploy at $s-6$. The preceding block ended at $s-12$. The first deployment costs 4 and later ones at most 8. Deployments are at least ten frames apart, so regeneration suffices. Every guard dies. Every clause has a matching slot, hence no clause enemy survives.
+
+\key{Soundness.} Read the tower at the first guard of each block. The locking lemma makes that choice valid for the whole block. Each clause enemy must have died at a matching slot, which exhibits a true literal. Therefore the extracted assignment satisfies every clause. Actions in the gaps cannot undo this implication.
+
+\key{Size.} Guards have paths of length three, and clause enemies have paths of length $T$. Thus the exact counts are
+\begin{equation}
+ T=n(2m+12)-8,\quad q=m+n(m+1),\quad
+ \sum_e\ell_e=mT+3n(m+1).
+\end{equation}
+The grid and roster have constant size. Including the unary deadline and binary spawn times, the construction is polynomial. Lemma 1 completes the proof. \hfill$\square$
+
+\subsection{Exactly six operators and beyond}
+\key{Corollary 1.} For every fixed $k\ge1$, $C$ is NP-complete with exactly $k$ identical operators and $k$ simultaneous slots.
+
+Add $k-1$ isolated towers with private three-cell lanes. Only the middle cell of each lane is in range of its tower. Shift the original schedule and deadline by $4k$ frames. From the first through the last original guard, at every frame a distinct enemy occupies each private middle cell, entering one frame earlier and exiting one frame later. Each post needs continuous staffing. No replacement can occur in a retreat frame. Just one identity remains for the core. Conversely, staffing the posts once every four frames during preparation leaves enough time and DP for the original strategy. This includes $k=6$.
+
+\newpage
+\section{When is a fixed roster sufficient?}
+\key{Theorem 2.} Under Section 2, if the roster has size at most a fixed $k$ and the number of simultaneously live enemies is bounded by a fixed $h$, clearance can be decided in polynomial time.
+
+A sufficient condition checkable from the input is that no frame lies in more than $h$ nominal windows $[s_e,s_e+\ell_e-1]$. The algorithm also works under a promise that the bound holds on all reachable prefixes, even when the input windows overlap more heavily.
+
+\key{Algorithm.} Maintain the set of reachable states one frame at a time. For each state enumerate idle, deployment and retreat actions. Simulate one frame and discard failures. Merge identical successor states. Since the current time determines positions, only the surviving enemy indices must be saved. Four deployment-count values and at most six cooldown values per position suffice. Write $\mathcal A$ for the action alphabet. Then
+\begin{align}
+ \mathcal R_0&=\{S_0\},&
+ \mathcal R_t&=\{\delta_L(t,S,a):S\in\mathcal R_{t-1},\,a\in\mathcal A\}
+                    \setminus\{\bot\},\\
+ |\mathcal A|&\le 1+k(g+1),&
+ |\mathcal R_t|&\le 100[24(g+1)]^k
+             \sum_{i=0}^{\min(h,q)}\binom qi .
+\end{align}
+If $B$ is the displayed state bound, a trie keyed by state encodings supports deduplication in polynomial bit time per insertion. Keeping two layers requires $B\cdot\operatorname{poly}(N)$ bits; total running time is at most
+\[
+ T\cdot B\cdot[1+k(g+1)]\cdot\operatorname{poly}(N).
+\]
+The sum is $O((q+1)^h)$ for fixed $h$. By induction, the layers contain precisely the states of legal prefixes without leaks. Accept if the last layer has an empty survivor set in some state. If only the number of identities actually deployed is bounded, first enumerate roster subsets of size at most $k$. This is still polynomial for fixed $k$. \hfill$\square$
+
+\key{Why Theorem 1 is compatible.} All $m$ clause enemies are alive at frame 1. There may be many live enemies even though only one target is ever attackable at a time. Their survival records earlier choices. The polynomial degree above can depend on $k,h$; this is not a fixed-parameter tractability claim.
+
+\subsection{A one-frame threshold}
+Consider two isolated routes with a single lock-on opportunity each. In this example an attack takes one frame to land and retreat cancels it. The upper target is locked at frame 8 and hit at 9. Retreat is first safe at 10, so redeployment is possible at 15. The lower enemy spawns at $s$ and can only be targeted at $s+3$. With sufficient DP, the operator can transfer exactly when $s+3\ge15$. Over the tested range $5\le s\le19$,
+\[
+ M(s)=1+\mathbf 1\{s<12\}.
+\]
+This threshold illustrates timing. The hardness proof additionally uses many independent clause histories.
+
+\newpage
+\section{Two reductions for the minimum roster}
+To recover an optimum rather than distinguish only success and failure, reduce from Vertex Cover [2]. Let $H$ have $n$ vertices, $m$ edges and minimum cover size $\tau$. Vertex $i$ corresponds to a tower at $(4i+2,0)$. With Manhattan radius $r$, an enemy travels along row $r+1$ from column 0 to $4n$. For each endpoint of its edge, it moves up one cell one column before the tower, travels right twice and returns down. Each path has $D=4n+5$ cells. Only the cells directly under the two endpoint towers are in range. Each enemy occupies its own window of $D$ frames in a lane.
+
+\subsection{Finite DP with redeployment}
+Use radius one, start and cap at $4n$ DP, disable regeneration and allow return in the frame following retreat. After $n$ preparation frames, repeat the complete ordered edge list for $2n+1$ rounds. Each deployment can produce at most one refund of half its cost. If $D'$ deployments cost $c_i\ge4$ each, then
+\begin{equation}
+ 0\le d_T\le4n-\sum_{i=1}^{D'}c_i/2\le4n-2D'
+ \quad\Longrightarrow\quad D'\le 2n .
+\end{equation}
+For $m>0$, some round has no deployment. Its initially occupied towers cover all edges because later retreats can only remove positions. Conversely, any cover can be deployed before the first round. With $n$ identities, $M=\tau$. An edgeless graph needs zero operators.
+
+\subsection{Regeneration and a fixed cap}
+Restore the DP and cooldown rules of Section 2. Use radius two, three frames between attack starts and one frame from targeting to damage. A locked attack lands even after the target moves away, unless its operator retreats. Set $W=mD$ and $Q=W+1$. Stack $Q$ copies six rows apart and run them simultaneously, with $4nQ$ preparation frames and $W$ combat frames. All lanes share one action per frame.
+
+Each lane has at most one live enemy. Its last possible lock is at least three frames before exit. Successive opportunities at a given tower are at least $D-2$ frames apart. Deploying one fresh identity every four frames implements a minimum cover in every lane with $Q\tau$ identities.
+
+In any winning replay using $u$ identities, at most $u$ towers are occupied after preparation and at most $W$ new positions can be occupied in combat. Let $S_a$ include the initially occupied and newly deployed positions in lane $a$. Each $S_a$ covers all edges. With $nQ$ identities available,
+\begin{equation}
+ Q\tau\le\sum_{a=1}^Q |S_a|\le u+W,\qquad
+ Q\tau-W\le M\le Q\tau,\qquad
+ \lceil M/Q\rceil=\tau .
+\end{equation}
+Since $W=Q-1$, rounding up recovers the optimum even if transfers save some operators. For graph budget $b'$ and the two stages $L_R,L_+$, respectively,
+\[
+ \tau(H)\le b'\ \iff\ K(L_R,b')\ \iff\ K(L_+,Qb').
+\]
+The roster, explicit paths and unary deadlines are polynomial in graph size. Thus $K$ is NP-complete and computing $M$ is NP-hard in both variants. Unlike Theorem 1, these constructions allow the simultaneous cap to grow.
+
+\newpage
+\section{Experiments and reproducibility}
+\key{One operator.} Our first family uses all four unit clauses over two variables and the four binary clauses containing both variables. The second uses the eight possible sign patterns for clauses containing all three variables. Enumerating all nonempty subsets gives $2^8-1=255$ formulas per family. We performed two checks per formula.
+\begin{enumerate}
+\item Enumerate truth assignments, generate commands using the schedule from Section 4, and replay them in the general engine. Compare each result with the truth value of the formula under that assignment.
+\item Search legal moves using only the generated stage. The search key records position, cooldown, deployment tier and the live-enemy bit set. For identical keys, retain the prefix with the highest balance. Regeneration, capped refunds and feasible payments are monotone in balance. Replay any solution independently and decode an assignment.
+\end{enumerate}
+Let $\mathcal F$ be the union of the two families. The search returns $\mathrm{None}$ on failure, distinct from a successful empty command list.
+\begin{equation}
+ \widehat K(F)=\mathbf1\{\text{search}(L_F)\ne\mathrm{None}\},\qquad
+ \Delta=\sum_{F\in\mathcal F}
+ \mathbf1\{\widehat K(F)\ne\mathbf1\{F\in\mathrm{SAT}\}\}=0 .
+\end{equation}
+Of 510 formulas, 348 were satisfiable and 162 unsatisfiable. All 3,060 assignment replays agreed with evaluation. We also tested six-operator replays for three formulas and four assignments each, including checks on the private lanes. These are implementation checks on finite families.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}\toprule
+Further tests & Count & Outcome\\\midrule
+Graphs and static placements & 33,866 & No discrepancies\\
+Single deployment and repeated finite-DP rounds & 360 each & No discrepancies\\
+One round with transfers and serial regeneration & 360 each & 43 discrepancies each\\
+Parallel-lane path checks & 2,796 & All passed\\
+Specified parallel replays & 11 & All won\\\bottomrule
+\end{tabularx}
+\end{center}
+Discrepancies refer to disagreement with the Vertex Cover answer. In the serial regenerating control, target the first endpoint each time. Consecutive first opportunities are at least $4n+5-4(n-2)=13$ frames apart. With next-frame redeployment and a maximum price of 8, a single identity clears every nonempty graph in that family.
+
+\subsection{What was formalized}
+The Lean file represents each block by frame states and cooldown transitions. It proves locking, a survival recurrence, equivalence between satisfiability and successful block traces, and two arithmetic lemmas for the cover arguments. The Lean 4 WebAssembly frontend accepted the file and rejected a deliberately incorrect last step in soundness. We did not run a native Lake build. The geometric realization, global timing and DP accounting, bit complexity and NP-completeness arguments are proved on paper.
+
+\newpage
+\section{Related work and scope}
+The two classical problems [1,2] expose different sources of complexity. In the first reduction the player decides when to switch. In the other two the player chooses locations whose union must intercept all routes.
+
+Suttichaya [3] studies placing towers to maximize the length of a shortest path. Here the paths are supplied in advance. De Haan and Wolf [4] study defense games involving an adversary. Our replay has no adversarial quantifier. Kaye's work on Minesweeper [5] illustrates the importance of specifying a decision task for a game. These comparisons do not establish priority.
+
+The community reference PRTS describes common deployment costs, regeneration and refunds [6], as well as pathfinding and combat resolution [7]. Our frames do not stand for real seconds. Shared resources and redeployment delays are retained in the main model. Range templates, movement, attacks and skills are simplified. Three assumptions deserve particular attention.
+\begin{itemize}
+\item Enemies may revisit cells and coexist. Each path is an explicit list. Neither its length nor the number of enemies is bounded by a constant.
+\item The one-operator theorem uses one attack per frame, radius one and zero windup. The positive windup in Section 6 does not automatically carry over.
+\item Only one action is permitted per frame. Unlimited actions while paused, summoned units or persistent damage would require new arguments about locking and the source of each kill.
+\end{itemize}
+
+The result classifies an infinite family of generalized stages. It says nothing about the difficulty of a particular stage in the released game. Some individual impossibility claims have short proofs, as the transfer example shows. Taking complements of the NP-complete decision languages yields coNP-completeness without assuming $\mathrm{NP}\ne\mathrm{coNP}$.
+
+\subsection{References}
+\small
+\noindent [1] MIT 6.046J. \href{https://ocw.mit.edu/courses/6-046j-design-and-analysis-of-algorithms-spring-2015/f2829e57caade7e7f21d765b8e7b9058_MIT6_046JS15_lec16.pdf}{Lecture 16: NP-Completeness}. Spring 2015.\\
+\relax [2] UIUC CS 473. \href{https://courses.grainger.illinois.edu/cs473/fa2021/lec/notes/02_npc_II.pdf}{NP-Completeness II}, Sec. 2.3, Vertex Cover, 2021.\\
+\relax [3] V. Suttichaya. \href{https://doi.org/10.1007/978-3-319-60675-0_2}{Desktop Tower Defense Is NP-Hard}. PRICAI 2016 Workshops, revised papers, 2017, 19--25.\\
+\relax [4] R. de Haan, P. Wolf. \href{https://doi.org/10.4230/LIPIcs.FUN.2018.17}{Restricted Power: Computational Complexity Results for Strategic Defense Games}. FUN 2018, 17:1--17:14.\\
+\relax [5] R. Kaye. \href{https://doi.org/10.1007/BF03025367}{Minesweeper is NP-complete}. Math. Intelligencer 22(2), 2000, 9--15.\\
+\relax [6] PRTS community wiki, \href{https://prts.wiki/w/部署费用}{Deployment costs (Chinese)}, accessed 13 December 2026.\\
+\relax [7] PRTS community wiki, \href{https://prts.wiki/w/作战机制}{Combat mechanics (Chinese)}, accessed 13 December 2026.
+\end{document}
